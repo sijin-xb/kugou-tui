@@ -195,8 +195,17 @@ default_client_bin() {
     printf '%s' "$from_repo"
     return
   fi
-  # 都找不到时回落到仓库路径：报错信息里那条路径至少能提示「你该先编译」
-  command -v kugou-tui 2>/dev/null || printf '%s' "$from_repo"
+  # 都找不到时回落到仓库路径：报错信息里那条路径至少能提示「你该先编译」。
+  # PATH 命中的可能就是本脚本自己（软链在 PATH 里、仓库 target 又被清掉），排除自身。
+  # 用 self_dir + basename 而不是 readlink -f：后者是 GNU 扩展，macOS 上没有。
+  local path_hit self_id
+  self_id="$(self_dir "${BASH_SOURCE[0]}")/$(basename "${BASH_SOURCE[0]}")"
+  path_hit="$(command -v kugou-tui 2>/dev/null || true)"
+  if [ -n "$path_hit" ] && [ "$(self_dir "$path_hit")/$(basename "$path_hit")" != "$self_id" ]; then
+    printf '%s' "$path_hit"
+  else
+    printf '%s' "$from_repo"
+  fi
 }
 
 # 软件包把接口服务装在 `/usr/share/kugou-tui/api/<音源>`，**依赖随包安装**。

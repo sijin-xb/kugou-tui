@@ -192,7 +192,12 @@ else
   self_path_value=$(self_path "${BASH_SOURCE[0]}")
   BIN="$(dirname "$self_path_value")/../target/release/kugou-tui"
   if [ ! -x "$BIN" ]; then
-    BIN="$(command -v kugou-tui 2>/dev/null || printf '%s' "$BIN")"
+    # PATH 上找到的可能就是本脚本自己（软链在 PATH 里、仓库 target 又被清掉时），
+    # 直接 exec 会无限自我重入：CPU 打满、无输出、无退出码。必须排除自身。
+    path_hit="$(command -v kugou-tui 2>/dev/null || true)"
+    if [ -n "$path_hit" ] && [ "$(self_path "$path_hit")" != "$self_path_value" ]; then
+      BIN="$path_hit"
+    fi
   fi
 fi
 
